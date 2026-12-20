@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import os
+import psycopg
 import streamlit as st
 from db import get_connection
 
@@ -21,6 +22,11 @@ def verify_password(password: str, stored_hash: str) -> bool:
 
 
 def register_user(name: str, email: str, password: str, role: str = "student") -> tuple[bool, str]:
+    clean_name = name.strip()
+    clean_email = email.strip().lower()
+    if not clean_name or not clean_email or not password:
+        return False, "Please fill in your name, email, and password."
+
     role = role if role in ("student", "club_admin") else "student"
     pw_hash = hash_password(password)
     try:
@@ -32,21 +38,27 @@ def register_user(name: str, email: str, password: str, role: str = "student") -
                     values (%s, %s, %s, %s)
                     returning id, name, email, role
                     """,
-                    (name.strip(), email.strip().lower(), pw_hash, role),
+                    (clean_name, clean_email, pw_hash, role),
                 )
                 row = cur.fetchone()
             conn.commit()
         return True, f"Registration successful: {row[1]} ({row[3]})"
+    except psycopg.errors.UniqueViolation:
+        return False, "An account with this email already exists. Try logging in instead."
     except Exception as exc:
-        return False, f"Registration failed: {exc}"
+        return False, f"Could not complete registration: {exc}"
 
 
 def login_user(email: str, password: str) -> tuple[bool, str]:
+    clean_email = email.strip().lower()
+    if not clean_email or not password:
+        return False, "Please enter both email and password."
+
     with get_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(
                 "select id, name, email, password_hash, role from users where email = %s",
-                (email.strip().lower(),),
+                (clean_email,),
             )
             user = cur.fetchone()
     if not user or not verify_password(password, user[3]):

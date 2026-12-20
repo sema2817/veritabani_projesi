@@ -1,0 +1,106 @@
+import hashlib
+import hmac
+import os
+import streamlit as st
+from db import get_connection
+
+
+def hash_password(password: str) -> str:
+    salt = os.urandom(16).hex()
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120_000).hex()
+    return f"{salt}${digest}"
+
+
+def verify_password(password: str, stored_hash: str) -> bool:
+    try:
+        salt, digest = stored_hash.split("$", 1)
+    except ValueError:
+        return False
+    check = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 120_000).hex()
+    return hmac.compare_digest(check, digest)
+
+
+def register_user(name: str, email: str, password: str, role: str = "student") -> tuple[bool, str]:
+    role = role if role in ("student", "club_admin") else "student"
+    pw_hash = hash_password(password)
+    try:
+        with get_connection() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    insert into users (name, email, password_hash, role)
+                    values (%s, %s, %s, %s)
+                    returning id, name, email, role
+                    """,
+                    (name.strip(), email.strip().lower(), pw_hash, role),
+                )
+                row = cur.fetchone()
+            conn.commit()
+        return True, f"kayit basarili: {row[1]} ({row[3]})"
+    except Exception as exc:
+        return False, f"kayit hatasi: {exc}"
+
+
+def login_user(email: str, password: str) -> tuple[bool, str]:
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "select id, name, email, password_hash, role from users where email = %s",
+                (email.strip().lower(),),
+            )
+            user = cur.fetchone()
+    if not user or not verify_password(password, user[3]):
+        return False, "e-posta veya parola hatali."
+    st.session_state["user"] = {
+        "id": user[0],
+        "name": user[1],
+        "email": user[2],
+        "role": user[4],
+    }
+    return True, f"hos geldin, {user[1]}."
+
+
+def logout_user() -> None:
+    st.session_state.pop("user", None)
+
+
+def current_user():
+    return st.session_state.get("user")
+
+
+def require_role(*allowed_roles: str) -> bool:
+    user = current_user()
+    return bool(user and user.get("role") in allowed_roles)
+
+
+def render_auth() -> None:
+    user = current_user()
+    if user:
+        st.success(f"aktif oturum: {user['name']} ({user['role']})")
+        if st.button("cikis yap"):
+            logout_user()
+            st.rerun()
+        return
+
+    tab_login, tab_register = st.tabs(["giris yap", "kayit ol"])
+    with tab_login:
+        with st.form("login_form"):
+            email = st.text_input("e-posta")
+            password = st.text_input("parola", type="password")
+            submitted = st.form_submit_button("giris")
+        if submitted:
+            ok, msg = login_user(email, password)
+            (st.success if ok else st.error)(msg)
+            if ok:
+                st.rerun()
+
+    with tab_register:
+        with st.form("register_form"):
+            name = st.text_input("ad soyad")
+            email = st.text_input("e-posta", key="reg_email")
+            password = st.text_input("parola", type="password", key="reg_pw")
+            role = st.selectbox("rol", ["student", "club_admin"])
+            submitted = st.form_submit_button("kayit ol")
+        if submitted:
+            ok, msg = register_user(name, email, password, role)
+            (st.success if ok else st.error)(msg)

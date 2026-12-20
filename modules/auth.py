@@ -36,9 +36,9 @@ def register_user(name: str, email: str, password: str, role: str = "student") -
                 )
                 row = cur.fetchone()
             conn.commit()
-        return True, f"kayit basarili: {row[1]} ({row[3]})"
+        return True, f"Registration successful: {row[1]} ({row[3]})"
     except Exception as exc:
-        return False, f"kayit hatasi: {exc}"
+        return False, f"Registration failed: {exc}"
 
 
 def login_user(email: str, password: str) -> tuple[bool, str]:
@@ -50,14 +50,14 @@ def login_user(email: str, password: str) -> tuple[bool, str]:
             )
             user = cur.fetchone()
     if not user or not verify_password(password, user[3]):
-        return False, "e-posta veya parola hatali."
+        return False, "Invalid email or password."
     st.session_state["user"] = {
         "id": user[0],
         "name": user[1],
         "email": user[2],
         "role": user[4],
     }
-    return True, f"hos geldin, {user[1]}."
+    return True, f"Welcome, {user[1]}."
 
 
 def logout_user() -> None:
@@ -73,21 +73,21 @@ def require_role(*allowed_roles: str) -> bool:
     return bool(user and user.get("role") in allowed_roles)
 
 
-def render_auth() -> None:
+def show_account_page() -> None:
     user = current_user()
     if user:
-        st.success(f"aktif oturum: {user['name']} ({user['role']})")
-        if st.button("cikis yap"):
+        st.success(f"Active session: {user['name']} ({user['role']})")
+        if st.button("Log out"):
             logout_user()
             st.rerun()
         return
 
-    tab_login, tab_register = st.tabs(["giris yap", "kayit ol"])
+    tab_login, tab_register = st.tabs(["Log in", "Sign up"])
     with tab_login:
         with st.form("login_form"):
-            email = st.text_input("e-posta")
-            password = st.text_input("parola", type="password")
-            submitted = st.form_submit_button("giris")
+            email = st.text_input("Email")
+            password = st.text_input("Password", type="password")
+            submitted = st.form_submit_button("Log in")
         if submitted:
             ok, msg = login_user(email, password)
             (st.success if ok else st.error)(msg)
@@ -96,11 +96,11 @@ def render_auth() -> None:
 
     with tab_register:
         with st.form("register_form"):
-            name = st.text_input("ad soyad")
-            email = st.text_input("e-posta", key="reg_email")
-            password = st.text_input("parola", type="password", key="reg_pw")
-            role = st.selectbox("rol", ["student", "club_admin"])
-            submitted = st.form_submit_button("kayit ol")
+            name = st.text_input("Full name")
+            email = st.text_input("Email", key="reg_email")
+            password = st.text_input("Password", type="password", key="reg_pw")
+            role = st.selectbox("Role", ["student", "club_admin"])
+            submitted = st.form_submit_button("Sign up")
         if submitted:
             ok, msg = register_user(name, email, password, role)
             (st.success if ok else st.error)(msg)

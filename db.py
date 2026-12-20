@@ -7,5 +7,5 @@ load_dotenv()
 def get_connection():
     database_url = os.getenv("database_url") or os.getenv("DATABASE_URL")
     if not database_url:
-        raise RuntimeError("database_url bulunamadi")
+        raise RuntimeError("database_url not found")
     return psycopg.connect(database_url)

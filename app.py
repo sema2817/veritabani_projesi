@@ -38,12 +38,13 @@ elif page == "Statistics":
 elif page == "Events":
     try:
         from modules.events import render_events_student
+    except ModuleNotFoundError as exc:
+        if exc.name != "modules.events":
+            raise
+        from modules.tickets import render_ticket_catalog
+        render_ticket_catalog()
+    else:
         render_events_student()
-    except ImportError:
-        st.info("Events module (modules/events.py) is not ready yet.")
 elif page == "My Tickets":
-    try:
-        from modules.tickets import render_tickets
-        render_tickets()
-    except ImportError:
-        st.info("Tickets module (modules/tickets.py) is not ready yet.")
+    from modules.tickets import render_tickets
+    render_tickets()

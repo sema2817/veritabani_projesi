@@ -1,3 +1,5 @@
+-- Fresh schema only. Install tickets.sql first.
+BEGIN;
 insert into users (name, email, password_hash, role) values
 ('admin ytu', 'admin1@clubhub.local', 'demo_hash_1', 'club_admin'),
 ('baskan ytu', 'admin2@clubhub.local', 'demo_hash_2', 'club_admin'),
@@ -35,49 +37,51 @@ insert into club_members (club_id, user_id, member_role) values
 (7, 10, 'member');
 
 insert into events (club_id, title, event_date, venue, capacity, remaining) values
-(1, 'iha telemetri atolyesi', '2027-02-10', 'davutpasa a blok', 60, 52),
-(2, 'roket yakit semineri', '2027-02-14', 'besiktas konferans', 80, 70),
-(3, 'saglikli yasam soylesi', '2027-02-18', 'davutpasa salon 2', 50, 44),
-(4, 'algoritma kampi', '2027-02-20', 'lab 101', 40, 34),
-(5, 'stm32 giris', '2027-02-22', 'gomulu lab', 35, 30),
-(6, 'makine ogrenmesi 101', '2027-02-25', 'amfi b', 90, 82),
-(7, 'girisimci bulusmasi', '2027-02-27', 'kuluçka merkezi', 45, 40),
-(8, 'arayuz tasarimi', '2027-03-02', 'tasarim studyosu', 30, 25),
-(9, 'kampus fotografi', '2027-03-05', 'bahce alani', 25, 20),
-(10, 'bahar satranc turnuvasi', '2027-03-08', 'ogrenci merkezi', 32, 26);
+(1, 'iha telemetri atolyesi', CURRENT_DATE + 47, 'davutpasa a blok', 60, 60),
+(2, 'roket yakit semineri', CURRENT_DATE + 51, 'besiktas konferans', 80, 80),
+(3, 'saglikli yasam soylesi', CURRENT_DATE + 55, 'davutpasa salon 2', 50, 50),
+(4, 'algoritma kampi', CURRENT_DATE + 57, 'lab 101', 40, 40),
+(5, 'stm32 giris', CURRENT_DATE + 59, 'gomulu lab', 35, 35),
+(6, 'makine ogrenmesi 101', CURRENT_DATE + 62, 'amfi b', 90, 90),
+(7, 'girisimci bulusmasi', CURRENT_DATE + 64, 'kuluçka merkezi', 45, 45),
+(8, 'arayuz tasarimi', CURRENT_DATE + 67, 'tasarim studyosu', 30, 30),
+(9, 'kampus fotografi', CURRENT_DATE + 70, 'bahce alani', 25, 25),
+(10, 'bahar satranc turnuvasi', CURRENT_DATE + 73, 'ogrenci merkezi', 32, 32);
 
 insert into ticket_types (event_id, name, price, quota, remaining) values
-(1, 'standart', 50.00, 40, 35),
-(1, 'vip', 120.00, 20, 17),
-(2, 'standart', 60.00, 60, 53),
-(2, 'ogrenci', 30.00, 20, 17),
-(3, 'standart', 0.00, 50, 44),
-(4, 'standart', 75.00, 40, 34),
-(5, 'standart', 90.00, 35, 30),
-(6, 'standart', 40.00, 70, 64),
-(7, 'standart', 25.00, 45, 40),
-(8, 'standart', 55.00, 30, 25);
+(1, 'standart', 50.00, 40, 40),
+(1, 'vip', 120.00, 20, 20),
+(2, 'standart', 60.00, 60, 60),
+(2, 'ogrenci', 30.00, 20, 20),
+(3, 'standart', 0.00, 50, 50),
+(4, 'standart', 75.00, 40, 40),
+(5, 'standart', 90.00, 35, 35),
+(6, 'standart', 40.00, 70, 70),
+(7, 'standart', 25.00, 45, 45),
+(8, 'standart', 55.00, 30, 30);
 
 insert into tickets (type_id, owner_id, unit_price, status) values
 (1, 4, 50.00, 'active'),
 (1, 5, 50.00, 'active'),
 (2, 6, 120.00, 'active'),
 (3, 7, 60.00, 'active'),
-(4, 8, 30.00, 'cancelled'),
+(4, 8, 30.00, 'active'),
 (5, 9, 0.00, 'active'),
-(6, 10, 75.00, 'transferred'),
+(6, 10, 75.00, 'active'),
 (7, 4, 90.00, 'active'),
 (8, 5, 40.00, 'active'),
 (9, 6, 25.00, 'active');
 
-insert into ticket_transfers (ticket_id, sender_id, recipient_id) values
-(7, 10, 4),
-(1, 4, 5),
-(2, 5, 6),
-(3, 6, 7),
-(4, 7, 8),
-(6, 9, 10),
-(8, 4, 9),
-(9, 5, 8),
-(10, 6, 7),
-(1, 5, 9);
+UPDATE tickets SET status = 'cancelled' WHERE id = 5;
+
+SELECT transfer_ticket(7, 10, 4);
+SELECT transfer_ticket(1, 4, 5);
+SELECT transfer_ticket(2, 5, 6);
+SELECT transfer_ticket(3, 6, 7);
+SELECT transfer_ticket(4, 7, 8);
+SELECT transfer_ticket(6, 9, 10);
+SELECT transfer_ticket(8, 4, 9);
+SELECT transfer_ticket(9, 5, 8);
+SELECT transfer_ticket(10, 6, 7);
+SELECT transfer_ticket(1, 5, 9);
+COMMIT;

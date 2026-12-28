@@ -7,6 +7,7 @@ from psycopg.rows import dict_row
 
 from db import get_connection
 from modules.auth import current_user, require_role
+from modules.tickets import render_purchase_form
 
 EVENT_COLUMNS = ["title", "event_date", "venue", "capacity", "remaining"]
 TYPE_COLUMNS = ["name", "price", "quota", "remaining"]
@@ -34,7 +35,10 @@ def _show_flash():
 
 def _friendly_error(exc, fk_message):
     """Turn a database error into a readable message."""
-    if isinstance(exc, psycopg.errors.ForeignKeyViolation):
+    # PostgreSQL 18 reports ON DELETE RESTRICT as RestrictViolation.
+    if isinstance(
+        exc, (psycopg.errors.ForeignKeyViolation, psycopg.errors.RestrictViolation)
+    ):
         return fk_message
     if isinstance(exc, psycopg.errors.CheckViolation):
         return f"Rule violated: {exc.diag.message_primary}"
@@ -53,6 +57,28 @@ def _admin_clubs(user_id):
         """,
         (user_id,),
     )
+
+
+def _create_club(user_id, name, description):
+    """Create a club and make its creator the club admin, in one transaction."""
+    try:
+        with get_connection() as conn:
+            club_id = conn.execute(
+                "INSERT INTO clubs (name, description) VALUES (%s, %s) RETURNING id",
+                (name, description or None),
+            ).fetchone()[0]
+            conn.execute(
+                """
+                INSERT INTO club_members (club_id, user_id, member_role)
+                VALUES (%s, %s, 'admin')
+                """,
+                (club_id, user_id),
+            )
+        return True, f"Club '{name}' was created. You are its admin."
+    except psycopg.errors.UniqueViolation:
+        return False, "A club with this name already exists."
+    except psycopg.Error as exc:
+        return False, _friendly_error(exc, "Your account was not found. Please log in again.")
 
 
 def _create_event(club_id, title, event_date, venue, capacity):
@@ -191,10 +217,8 @@ def render_events_admin():
 
     clubs = _admin_clubs(user["id"])
     if not clubs:
-        st.warning(
-            "You are not an admin of any club yet. "
-            "A club membership with the 'admin' role is required."
-        )
+        st.info("You do not manage a club yet. Create one to get started.")
+        _club_form(user["id"])
         return
 
     club_names = {c["id"]: c["name"] for c in clubs}
@@ -206,6 +230,8 @@ def render_events_admin():
         club_id = st.selectbox(
             "Club", club_ids, format_func=club_names.get, key="adm_club"
         )
+    with st.expander("Create another club"):
+        _club_form(user["id"])
 
     events = _query(
         """
@@ -231,6 +257,24 @@ def render_events_admin():
         _admin_delete_tab(club_id, events, labels)
     with tab_types:
         _admin_types_tab(club_id, events, labels)
+
+
+def _club_form(user_id):
+    with st.form("add_club_form"):
+        name = st.text_input("Club name", max_chars=140, key="add_club_name")
+        description = st.text_area("Description", key="add_club_description")
+        submitted = st.form_submit_button("Create club")
+
+    if submitted:
+        if not name.strip():
+            st.error("Please enter a club name.")
+            return
+        ok, msg = _create_club(user_id, name.strip(), description.strip())
+        if ok:
+            _flash("success", msg)
+            st.rerun()
+        else:
+            st.error(msg)
 
 
 def _admin_list_tab(events):
@@ -510,6 +554,8 @@ def _student_search_tab(club_names):
     labels = {r["id"]: f"{r['title']} ({r['event_date']})" for r in rows}
     event_id = st.selectbox("Event", list(labels), format_func=labels.get, key="stu_event_id")
     _show_ticket_types(event_id)
+    st.subheader("Buy tickets")
+    render_purchase_form(event_id)
 
 
 def _student_available_tab(club_names):

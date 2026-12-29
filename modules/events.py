@@ -14,7 +14,6 @@ TYPE_COLUMNS = ["name", "price", "quota", "remaining"]
 
 
 def _query(sql, params=None):
-    """Run a SELECT and return the rows as dicts (short-lived connection)."""
     with get_connection() as conn:
         with conn.cursor(row_factory=dict_row) as cur:
             cur.execute(sql, params)
@@ -22,7 +21,6 @@ def _query(sql, params=None):
 
 
 def _flash(kind, message):
-    """Remember a message to show after st.rerun()."""
     st.session_state["events_flash"] = (kind, message)
 
 
@@ -34,8 +32,6 @@ def _show_flash():
 
 
 def _friendly_error(exc, fk_message):
-    """Turn a database error into a readable message."""
-    # PostgreSQL 18 reports ON DELETE RESTRICT as RestrictViolation.
     if isinstance(
         exc, (psycopg.errors.ForeignKeyViolation, psycopg.errors.RestrictViolation)
     ):
@@ -46,7 +42,6 @@ def _friendly_error(exc, fk_message):
 
 
 def _admin_clubs(user_id):
-    """Clubs where this user is a club admin (club_members.member_role = 'admin')."""
     return _query(
         """
         SELECT c.id, c.name
@@ -60,7 +55,6 @@ def _admin_clubs(user_id):
 
 
 def _create_club(user_id, name, description):
-    """Create a club and make its creator the club admin, in one transaction."""
     try:
         with get_connection() as conn:
             club_id = conn.execute(
@@ -507,7 +501,6 @@ def _show_ticket_types(event_id):
 
 
 def _student_search_tab(club_names):
-    """Club + date search (Criterion 5)."""
     choices = [0] + list(club_names)
     club_id = st.selectbox(
         "Club",
@@ -559,7 +552,6 @@ def _student_search_tab(club_names):
 
 
 def _student_available_tab(club_names):
-    """Calls the get_available_events(p_club_id) database function (Criterion 11)."""
     club_id = st.selectbox(
         "Club", list(club_names), format_func=club_names.get, key="avail_club"
     )

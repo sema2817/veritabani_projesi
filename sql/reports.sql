@@ -13,7 +13,6 @@ LEFT JOIN (
 ) tr ON tr.ticket_id = t.id
 WHERE t.status IN ('active', 'transferred');
 
--- One row per event, including events without sales.
 CREATE OR REPLACE FUNCTION get_club_statistics(p_club_id integer)
 RETURNS TABLE(event_id integer, title varchar, event_date date, capacity integer,
               tickets_held bigint, participants bigint, ticket_value numeric)

@@ -1,5 +1,3 @@
-"""Club statistics for the Statistics page."""
-
 import psycopg
 import streamlit as st
 from psycopg.rows import dict_row

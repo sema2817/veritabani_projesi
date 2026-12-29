@@ -1,4 +1,3 @@
-"""Student ticket purchases, cancellations and transfers."""
 import psycopg
 import streamlit as st
 
@@ -94,7 +93,6 @@ def _show_notice():
 
 
 def render_purchase_form(event_id):
-    """Can also be called by modules.events for a selected event."""
     if not require_role("student"):
         st.error("Only students can buy tickets.")
         return
@@ -115,7 +113,6 @@ def render_purchase_form(event_id):
 
 
 def render_ticket_catalog():
-    """Student Events fallback until the full event browser is merged."""
     if not require_role("student"):
         st.error("Only students can buy tickets.")
         return

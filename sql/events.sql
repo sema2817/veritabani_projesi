@@ -1,22 +1,8 @@
--- ============================================================
--- events.sql | Person 2: Club and event management
--- Load order: schema.sql -> events.sql -> tickets.sql -> reports.sql -> seed.sql
--- Safe to re-run (uses IF NOT EXISTS / DROP IF EXISTS / OR REPLACE).
--- ============================================================
 
-
--- ------------------------------------------------------------
--- 1) Composite index for club/date search  (Criterion 7)
--- ------------------------------------------------------------
 CREATE INDEX IF NOT EXISTS idx_events_club_date
     ON events (club_id, event_date);
 
 
--- ------------------------------------------------------------
--- 2) get_available_events(p_club_id)  (Criterion 11)
---    Upcoming events of the chosen club that still have capacity
---    and at least one ticket type with tickets left.
--- ------------------------------------------------------------
 DROP FUNCTION IF EXISTS get_available_events(INT);
 
 CREATE OR REPLACE FUNCTION get_available_events(p_club_id INT)
@@ -44,13 +30,6 @@ END;
 $$ LANGUAGE plpgsql STABLE;
 
 
--- ------------------------------------------------------------
--- 3) Quota rule on ticket_types
---    Sum of quotas of an event's ticket types <= event capacity.
---    On a quota change, remaining is adjusted by the difference.
---    Fires only on INSERT or when quota/event_id is in the SET list,
---    so sale/cancel updates of "remaining" (Person 3) are not affected.
--- ------------------------------------------------------------
 CREATE OR REPLACE FUNCTION trg_ticket_type_quota_check()
 RETURNS trigger AS $$
 DECLARE
@@ -95,12 +74,6 @@ CREATE TRIGGER trg_ticket_type_quota
     EXECUTE FUNCTION trg_ticket_type_quota_check();
 
 
--- ------------------------------------------------------------
--- 4) Capacity rule on events
---    Capacity cannot drop below the sum of ticket type quotas.
---    On a capacity change, remaining is adjusted by the difference
---    (so the app must NOT set remaining itself when editing capacity).
--- ------------------------------------------------------------
 CREATE OR REPLACE FUNCTION trg_event_capacity_check()
 RETURNS trigger AS $$
 DECLARE
@@ -133,32 +106,3 @@ CREATE TRIGGER trg_event_capacity
     WHEN (NEW.capacity IS DISTINCT FROM OLD.capacity)
     EXECUTE FUNCTION trg_event_capacity_check();
 
-
--- ============================================================
--- TEST QUERIES (run manually in pgAdmin; take screenshots for the report)
--- Do not leave these active when loading the file in the install order.
--- ============================================================
-
--- A) Function test (Criterion 11)
--- SELECT * FROM get_available_events(1);
-
--- B) Index proof (Criterion 7)
---    With only ~10 rows PostgreSQL prefers a sequential scan, so add temporary test data:
--- INSERT INTO events (club_id, title, event_date, venue, capacity, remaining)
--- SELECT c.id, 'LOADTEST ' || g, DATE '2027-01-01' + (g % 365), 'Test hall', 100, 100
--- FROM clubs c CROSS JOIN generate_series(1, 2000) g;
--- ANALYZE events;
---
--- EXPLAIN ANALYZE
--- SELECT * FROM events
--- WHERE club_id = 1 AND event_date >= DATE '2027-03-01' AND event_date < DATE '2027-04-01';
---    Expect "Index Scan" or "Bitmap Index Scan" on idx_events_club_date. Screenshot it.
---    (Optional fallback: SET enable_seqscan = off; before the EXPLAIN.)
---
---    Cleanup afterwards:
--- DELETE FROM events WHERE title LIKE 'LOADTEST %';
-
--- C) Quota rule (each should fail with a check_violation error)
--- INSERT INTO ticket_types (event_id, name, price, quota, remaining)
--- VALUES (1, 'Too many', 10, 999999, 999999);
--- UPDATE events SET capacity = 1 WHERE id = 1;   -- fails if quotas/sales exceed 1
